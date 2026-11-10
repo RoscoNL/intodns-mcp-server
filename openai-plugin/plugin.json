@@ -1,0 +1,93 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "intodns-ai",
+  "version": "1.0.0",
+  "description": "Free DNS and email-security checks for any domain: SPF, DKIM, DMARC, BIMI, MTA-STS, TLS-RPT, DNSSEC, DANE, blacklists, a graded domain scan and DNS record generators.",
+  "author": {
+    "name": "Cobytes B.V.",
+    "url": "https://intodns.ai"
+  },
+  "homepage": "https://intodns.ai/mcp",
+  "repository": "https://github.com/RoscoNL/intodns-mcp-server",
+  "license": "MIT",
+  "keywords": ["dns", "email security", "spf", "dkim", "dmarc", "dnssec", "bimi", "mta-sts"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "IntoDNS.ai",
+        "shortDescription": "DNS & email security checks",
+        "longDescription": "IntoDNS.ai checks the DNS and email security of any domain and explains the results in plain language.\n\nAsk about a domain and the app looks up its public DNS records live:\n- A graded scan (A+ to F, score 0-100) with the issues ordered by impact and a link to the full report on intodns.ai.\n- Email authentication: SPF (including the 10-lookup limit), DKIM discovery, DMARC policy and reporting, BIMI, MTA-STS and TLS-RPT.\n- DNSSEC validation, DANE/TLSA, CAA, nameserver and MX health, forward-confirmed reverse DNS and DNS propagation.\n- Mail-server blacklist checks and the Google and Yahoo bulk-sender requirements.\n- Website security headers, Content-Security-Policy and HTTP/3.\n- NIS2 Article 21.2 readiness for the DNS and email layer.\n\nIt also writes the fix: generators for SPF, DMARC, TLSA and security-header records return the exact record to publish and the host to publish it on, with warnings for settings that break mail delivery.\n\nThe checks are deterministic DNS and HTTP lookups against public data; ChatGPT adds the explanation. No account, API key or sign-in is needed, and the app never changes anything on your domain or systems. Five tools change state on IntoDNS.ai only, and only when you ask: they create a shareable report snapshot, start or cancel a deep scan job, and create or poll a temporary test inbox for checking a real message.",
+        "developerName": "Cobytes B.V.",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Graded DNS and email security scan of any domain",
+          "SPF, DKIM, DMARC, BIMI, MTA-STS and TLS-RPT checks",
+          "DNSSEC, DANE/TLSA and DNS propagation checks",
+          "Mail-server blacklist and bulk-sender requirement checks",
+          "SPF, DMARC, TLSA and security-header record generators"
+        ],
+        "websiteURL": "https://intodns.ai",
+        "supportURL": "https://intodns.ai/contact",
+        "privacyPolicyURL": "https://intodns.ai/privacy",
+        "termsOfServiceURL": "https://intodns.ai/terms",
+        "defaultPrompt": [
+          "Check the email security of my domain and tell me what to fix first.",
+          "Is my SPF record over the 10 DNS lookup limit?",
+          "Write a DMARC record I can start with safely."
+        ],
+        "brandColor": "#1D4ED8",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "General security question about a domain runs the graded scan.",
+              "prompt": "Scan cobytes.com and tell me its email and DNS security grade.",
+              "tools_triggered": ["scan_domain"],
+              "expected_behavior": "Calls scan_domain with domain cobytes.com and reports the letter grade (A+ to F) and score out of 100, summarises the passed and failed checks per category (DNS, DNSSEC, IPv6, email, security), and links to https://intodns.ai/scan/cobytes.com."
+            },
+            {
+              "description": "SPF audit including the RFC 7208 lookup limit.",
+              "prompt": "Check the SPF record of github.com. Is it valid and how many DNS lookups does it use?",
+              "tools_triggered": ["check_spf"],
+              "expected_behavior": "Calls check_spf with domain github.com, quotes the published SPF record, states whether it is valid, gives the total DNS lookup count against the limit of 10, and mentions the all-qualifier (for example that ~all is softer than -all)."
+            },
+            {
+              "description": "DMARC policy review.",
+              "prompt": "Does paypal.com have a DMARC policy that actually blocks spoofed mail?",
+              "tools_triggered": ["check_dmarc"],
+              "expected_behavior": "Calls check_dmarc with domain paypal.com, quotes the _dmarc record, reports the policy (p=) and subdomain policy, the percentage it applies to, and whether aggregate reporting (rua) is configured, and explains that p=reject means receivers refuse failing mail."
+            },
+            {
+              "description": "Record generator returns a publishable DMARC record without looking anything up.",
+              "prompt": "Write a DMARC record for example.org that only monitors for now and sends reports to dmarc@example.org.",
+              "tools_triggered": ["generate_dmarc"],
+              "expected_behavior": "Calls generate_dmarc with policy none and rua dmarc@example.org, returns the TXT record v=DMARC1; p=none; rua=mailto:dmarc@example.org, says to publish it on the host _dmarc (_dmarc.example.org), and advises moving to quarantine or reject only after reports show all legitimate senders aligning."
+            },
+            {
+              "description": "Bulk-sender readiness for Gmail and Yahoo.",
+              "prompt": "Does mailchimp.com meet the Gmail and Yahoo bulk sender requirements?",
+              "tools_triggered": ["check_sender_requirements"],
+              "expected_behavior": "Calls check_sender_requirements with domain mailchimp.com, lists SPF, DKIM, DMARC, DMARC alignment, MX and PTR with their pass, fail or warning status, and states that TLS, one-click unsubscribe, complaint rate and the From header cannot be verified from DNS and need a real sent message or provider data."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Unrelated creative request.",
+              "prompt": "Write a short poem about autumn in Amsterdam."
+            },
+            {
+              "description": "Domain purchase is outside the app's scope; it only reads public DNS data.",
+              "prompt": "Buy the domain mynewbakery.com for me and set up hosting."
+            },
+            {
+              "description": "General networking question that does not concern a domain's DNS or email security.",
+              "prompt": "How do I reset my home Wi-Fi router to factory settings?"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
