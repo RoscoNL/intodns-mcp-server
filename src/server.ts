@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -161,6 +162,18 @@ async function readResponseText(response: Response, maxBytes = MAX_RESPONSE_BYTE
   return new TextDecoder().decode(bytes);
 }
 
+// Extra headers for every IntoDNS.ai API call made inside withApiHeaders().
+const apiHeaders = new AsyncLocalStorage<Record<string, string>>();
+
+/**
+ * Run `fn` with `headers` added to every IntoDNS.ai API call the tools make
+ * meanwhile. The hosted /api/mcp route uses it to name the end client, signed,
+ * so the API's per-client rate limits apply to remote MCP users one by one.
+ */
+export function withApiHeaders<T>(headers: Record<string, string>, fn: () => T): T {
+  return apiHeaders.run(headers, fn);
+}
+
 async function fetchWithLimits(url: string, init?: RequestInit): Promise<{ response: Response; text: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -171,6 +184,7 @@ async function fetchWithLimits(url: string, init?: RequestInit): Promise<{ respo
       signal: controller.signal,
       headers: {
         "User-Agent": USER_AGENT,
+        ...(apiHeaders.getStore() || {}),
         ...(init?.headers || {}),
       },
     });

@@ -1,8 +1,10 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.VERSION = void 0;
+exports.withApiHeaders = withApiHeaders;
 exports.registerTools = registerTools;
 exports.createServer = createServer;
+const node_async_hooks_1 = require("node:async_hooks");
 const mcp_js_1 = require("@modelcontextprotocol/sdk/server/mcp.js");
 const zod_1 = require("zod");
 exports.VERSION = "1.11.3";
@@ -141,6 +143,16 @@ async function readResponseText(response, maxBytes = MAX_RESPONSE_BYTES) {
     }
     return new TextDecoder().decode(bytes);
 }
+// Extra headers for every IntoDNS.ai API call made inside withApiHeaders().
+const apiHeaders = new node_async_hooks_1.AsyncLocalStorage();
+/**
+ * Run `fn` with `headers` added to every IntoDNS.ai API call the tools make
+ * meanwhile. The hosted /api/mcp route uses it to name the end client, signed,
+ * so the API's per-client rate limits apply to remote MCP users one by one.
+ */
+function withApiHeaders(headers, fn) {
+    return apiHeaders.run(headers, fn);
+}
 async function fetchWithLimits(url, init) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -150,6 +162,7 @@ async function fetchWithLimits(url, init) {
             signal: controller.signal,
             headers: {
                 "User-Agent": USER_AGENT,
+                ...(apiHeaders.getStore() || {}),
                 ...(init?.headers || {}),
             },
         });
