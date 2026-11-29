@@ -391,7 +391,7 @@ server.registerTool(
     inputSchema: {
       domain: domainSchema,
       scanType: z.enum(["web", "mail", "both"]).default("both").describe("Deep scan type"),
-      name: z.string().optional().describe("Optional display name"),
+      name: z.string().max(300).optional().describe("Optional display name (cleaned and cut to 100 characters)"),
     },
     annotations: ADDITIVE_TOOL,
   },

@@ -325,7 +325,7 @@ function registerTools(server) {
         inputSchema: {
             domain: domainSchema,
             scanType: zod_1.z.enum(["web", "mail", "both"]).default("both").describe("Deep scan type"),
-            name: zod_1.z.string().optional().describe("Optional display name"),
+            name: zod_1.z.string().max(300).optional().describe("Optional display name (cleaned and cut to 100 characters)"),
         },
         annotations: ADDITIVE_TOOL,
     }, async ({ domain, scanType, name }) => jsonResponse(await apiPost("/scan/deep", { domain, scanType, name })));
