@@ -62,7 +62,9 @@ jobs:
       - run: npm test
       # The tarball is what gets published; npm publish of a tarball runs no
       # lifecycle scripts, so prepublishOnly (npm test) already ran here.
-      - run: npm pack --pack-destination "$RUNNER_TEMP/package"
+      - run: |
+          mkdir -p "$RUNNER_TEMP/package"
+          npm pack --pack-destination "$RUNNER_TEMP/package"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package
