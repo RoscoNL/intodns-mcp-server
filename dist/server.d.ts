@@ -1,5 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-export declare const VERSION = "1.11.3";
+export declare const VERSION = "1.12.0";
 /**
  * Run `fn` with `headers` added to every IntoDNS.ai API call the tools make
  * meanwhile. The hosted /api/mcp route uses it to name the end client, signed,
