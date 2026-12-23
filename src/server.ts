@@ -656,7 +656,7 @@ server.registerTool(
   "parse_dmarc_report",
   {
     title: "Parse DMARC aggregate report",
-    description: "Read-only parser for a DMARC aggregate (RUA) XML report (RFC 7489). Turns the raw XML that mailbox providers send into structured JSON: report metadata (org, report id, date range), the published policy (p/sp/adkim/aspf/pct), and one row per sending source with source IP, message count, evaluated disposition (none/quarantine/reject), aligned SPF/DKIM results, and pass/fail totals. Provide the report as `xml` (raw text) or `gzipBase64` (a base64-encoded .gz attachment). Use to programmatically read DMARC reports an agent fetched from the rua@ mailbox; the report is parsed in-memory and not stored. No auth, no side effects.",
+    description: "Read-only parser for a DMARC aggregate (RUA) XML report (RFC 9990). Turns the raw XML that mailbox providers send into structured JSON: report metadata (org, report id, date range), the published policy (p/sp/adkim/aspf/pct), and one row per sending source with source IP, message count, evaluated disposition (none/quarantine/reject), aligned SPF/DKIM results, and pass/fail totals. Provide the report as `xml` (raw text) or `gzipBase64` (a base64-encoded .gz attachment). Use to programmatically read DMARC reports an agent fetched from the rua@ mailbox; the report is parsed in-memory and not stored. No auth, no side effects.",
     inputSchema: {
       xml: z.string().max(5 * 1024 * 1024).optional().describe("Raw DMARC aggregate report XML (root <feedback>), max 5 MB"),
       gzipBase64: z.string().max(7 * 1024 * 1024).optional().describe("Base64-encoded gzip of the report (.gz attachment); used when xml is omitted"),
@@ -977,7 +977,7 @@ server.registerTool(
   "generate_dmarc",
   {
     title: "Generate DMARC record",
-    description: "Build a DMARC record — the `_dmarc` TXT record that tells receivers what to do when a message fails SPF and DKIM alignment, and where to send reports about it. The risk here is not syntax but policy. `p=none` monitors without affecting delivery and is where every deployment starts; `p=quarantine` sends failures to spam; `p=reject` refuses them outright, which silently destroys legitimate mail from any sender that was missed and gives that sender no explanation. Always publish a `rua` address: without aggregate reports there is no way to see which senders fail before enforcing against them. Use `percentage` to apply an enforcing policy to only part of the mail while rolling out. Returns the record, the host to publish it on (`_dmarc`), and warnings covering the mistakes that actually break mail — enforcing without reporting, reject at full coverage, pct at p=none, and strict alignment breaking subdomain senders and ESPs. Nothing is looked up or stored. A rua/ruf entry that is not a mailbox (name@example.com, optionally mailto: and a !size) or a pct outside 1-100 is refused with an error instead of a record.",
+    description: "Build a DMARC record — the `_dmarc` TXT record that tells receivers what to do when a message fails SPF and DKIM alignment, and where to send reports about it. The risk here is not syntax but policy. `p=none` monitors without affecting delivery and is where every deployment starts; `p=quarantine` sends failures to spam; `p=reject` refuses them outright, which silently destroys legitimate mail from any sender that was missed and gives that sender no explanation. Always publish a `rua` address: without aggregate reports there is no way to see which senders fail before enforcing against them. For a rollout step use `testing`: receivers then apply the policy one level lower, and the record is written so that receivers on RFC 9989 and on the older RFC 7489 agree (pct=0 plus t=y). Do not use `percentage` for that: RFC 9989 removed pct= in May 2026, so newer receivers enforce the policy on all failing mail. Returns the record, the host to publish it on (`_dmarc`), and warnings covering the mistakes that actually break mail — enforcing without reporting, reject without a test step, a pct= that newer receivers ignore, and strict alignment breaking subdomain senders and ESPs. Nothing is looked up or stored. A rua/ruf entry that is not a mailbox (name@example.com, optionally mailto: and a !size) or a pct outside 1-100 is refused with an error instead of a record.",
     inputSchema: {
       policy: z
         .enum(["none", "quarantine", "reject"])
@@ -986,11 +986,13 @@ server.registerTool(
       subdomainPolicy: z.enum(["none", "quarantine", "reject"]).optional().describe("sp= — a different policy for subdomains. Omitted when it matches the main policy."),
       rua: z.union([z.string(), z.array(z.string())]).optional().describe("Aggregate report address(es). mailto: is added automatically."),
       ruf: z.union([z.string(), z.array(z.string())]).optional().describe("Forensic report address(es). Contains message content and is honoured by very few receivers."),
-      percentage: z.number().int().min(1).max(100).optional().describe("pct= — share of mail the policy applies to, for a gradual rollout. Has no effect at p=none. Also accepted as `pct`."),
+      nonexistentSubdomainPolicy: z.enum(["none", "quarantine", "reject"]).optional().describe("np= — policy for subdomains that do not exist. Useful as 'reject' when sp=none is needed for real subdomains."),
+      testing: z.boolean().optional().describe("Test mode for an enforcing policy: reject works as quarantine, quarantine as none. Published as pct=0; t=y so old and new receivers agree. No effect at p=none."),
+      percentage: z.number().int().min(1).max(100).optional().describe("pct= — removed from the standard by RFC 9989; only older receivers still limit the policy to this share of mail. Prefer `testing`. Also accepted as `pct`."),
       pct: z.number().int().min(1).max(100).optional().describe("Alias for `percentage`, matching the DNS tag name."),
       spfAlignment: z.enum(["relaxed", "strict"]).optional().describe("aspf= — strict requires an exact domain match and breaks subdomain senders."),
       dkimAlignment: z.enum(["relaxed", "strict"]).optional().describe("adkim= — strict requires an exact domain match and breaks many ESPs."),
-      reportInterval: z.number().int().min(60).max(604800).optional().describe("ri= — seconds between aggregate reports. Defaults to 86400 (daily)."),
+      reportInterval: z.number().int().min(60).max(604800).optional().describe("ri= — seconds between aggregate reports. Removed from the standard by RFC 9989; leave it out."),
     },
     annotations: READ_ONLY_TOOL,
   },
